@@ -2,12 +2,6 @@
 ob_start();
 session_start();
 
-// --- CONFIGURACIÓN DE CONEXIÓN A LA BASE DE DATOS ---
-$servername = "10.0.2.5";      // IP PRIVADA de tu VM-MySQL-DB
-$username = "saes_app_user";   // Usuario de la aplicación
-$password = "123456.Hpc";         // Contraseña de la aplicación
-$dbname = "saes_db";
-
 // Si la sesión ya está iniciada, redirige al panel de control
 if (isset($_SESSION['usuario'])) {
     header("Location: panel.php");
@@ -19,7 +13,7 @@ $error_message = "";
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
     
     // Conexión a la base de datos
-    $conn = new mysqli($servername, $username, $password, $dbname);
+    require_once 'conexion.php';
 
     if ($conn->connect_error) {
         // En un entorno real, solo mostraríamos un mensaje genérico.
@@ -27,15 +21,16 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         die("Error de Conexión a la DB: " . $conn->connect_error);
     }
 
-    $identificador = $conn->real_escape_string($_POST['identificador']);
+    $identificador = $_POST['identificador'];
     $password = $_POST['password'];
 
-    // 1. Consulta SQL CORREGIDA: Incluye 'id_usuario' y todas las columnas necesarias.
-    $sql = "SELECT id_usuario, identificador, password, nombre, rol, foto_perfil, cargo, correo, edad 
+    // 1. Consulta SQL usando prepared statement
+    $stmt = $conn->prepare("SELECT id_usuario, identificador, password, nombre, rol, foto_perfil, cargo, correo, edad 
             FROM usuarios 
-            WHERE identificador = '$identificador'";
-
-    $result = $conn->query($sql);
+            WHERE identificador = ?");
+    $stmt->bind_param("s", $identificador);
+    $stmt->execute();
+    $result = $stmt->get_result();
     
     if (!$result) {
         $error_message = "Error en la consulta de usuario: " . $conn->error;
@@ -60,6 +55,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         $error_message = "Identificador o Contraseña incorrectos.";
     }
 
+    $stmt->close();
     $conn->close();
 }
 ?>
