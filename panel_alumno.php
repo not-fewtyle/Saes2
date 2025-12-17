@@ -27,8 +27,8 @@ if (empty($id_usuario) || !is_numeric($id_usuario)) {
     die("Error Crítico de Sesión: No se pudo obtener un ID de usuario válido de la sesión. ID: " . $id_usuario);
 }
 
-// 5. CONSULTA SQL
-$sql_kardex = "
+// 5. CONSULTA SQL usando prepared statement
+$stmt = $conn->prepare("
     SELECT 
         m.nombre_materia, 
         k.parcial_1, 
@@ -37,14 +37,15 @@ $sql_kardex = "
         k.final
     FROM kardex k
     JOIN materias m ON k.id_materia = m.id_materia
-    WHERE k.id_usuario = $id_usuario
-";
-
-$result_kardex = $conn->query($sql_kardex);
+    WHERE k.id_usuario = ?
+");
+$stmt->bind_param("i", $id_usuario);
+$stmt->execute();
+$result_kardex = $stmt->get_result();
 
 // 6. MANEJO DE ERROR DE CONSULTA SQL
 if (!$result_kardex) {
-    die("Error en la consulta SQL: " . $conn->error . 
+    die("Error en la consulta SQL: " . $stmt->error . 
         "<br>Verifique si la columna 'final' en 'kardex' o 'id_usuario' en 'kardex' existen.");
 }
 
@@ -323,5 +324,6 @@ if (!$result_kardex) {
 
 <?php
 // 8. Cerrar la conexión
+$stmt->close();
 $conn->close();
 ?>

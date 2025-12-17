@@ -35,7 +35,17 @@ if ($file['size'] > 5 * 1024 * 1024) {
 // Generar nombre único para el archivo
 $extension = pathinfo($file['name'], PATHINFO_EXTENSION);
 $nuevo_nombre = 'perfil_' . $id_usuario . '_' . time() . '.' . $extension;
-$ruta_destino = __DIR__ . '/uploads/' . $nuevo_nombre;
+
+// Definir y validar la ruta de uploads
+$uploads_dir = __DIR__ . '/uploads/';
+$ruta_destino = $uploads_dir . $nuevo_nombre;
+
+// Validar que la ruta destino está dentro del directorio uploads
+$real_uploads_dir = realpath($uploads_dir);
+$real_destino = realpath(dirname($ruta_destino)) . '/' . basename($ruta_destino);
+if (strpos($real_destino, $real_uploads_dir) !== 0) {
+    die(json_encode(['success' => false, 'message' => 'Ruta de destino inválida']));
+}
 
 // Mover el archivo
 if (!move_uploaded_file($file['tmp_name'], $ruta_destino)) {
@@ -57,8 +67,10 @@ if ($stmt->execute()) {
         'foto_url' => $foto_url
     ]);
 } else {
-    // Si falla la BD, eliminar el archivo subido
-    unlink($ruta_destino);
+    // Si falla la BD, eliminar el archivo subido (validando la ruta)
+    if (file_exists($ruta_destino) && strpos(realpath($ruta_destino), $real_uploads_dir) === 0) {
+        unlink($ruta_destino);
+    }
     echo json_encode(['success' => false, 'message' => 'Error al actualizar la base de datos']);
 }
 

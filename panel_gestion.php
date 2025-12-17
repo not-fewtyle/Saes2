@@ -23,8 +23,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     
     // ===== ALUMNOS =====
     if ($accion_post === 'crear_alumno') {
-        $identificador = $conn->real_escape_string($_POST['identificador']);
-        $nombre = $conn->real_escape_string($_POST['nombre']);
+        $identificador = $_POST['identificador'];
+        $nombre = $_POST['nombre'];
         $edad = intval($_POST['edad']);
         $password = password_hash($_POST['password'], PASSWORD_DEFAULT);
         
@@ -39,31 +39,39 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         }
         
-        $sql = "INSERT INTO usuarios (identificador, password, nombre, rol, foto_perfil, edad) 
-                VALUES ('$identificador', '$password', '$nombre', 'alumno', '$foto_perfil', $edad)";
+        $stmt = $conn->prepare("INSERT INTO usuarios (identificador, password, nombre, rol, foto_perfil, edad) 
+                VALUES (?, ?, ?, 'alumno', ?, ?)");
+        $stmt->bind_param("ssssi", $identificador, $password, $nombre, $foto_perfil, $edad);
         
-        if ($conn->query($sql)) {
+        if ($stmt->execute()) {
             $mensaje = 'Alumno inscrito exitosamente';
             $tipo_mensaje = 'success';
         } else {
-            $mensaje = 'Error al inscribir alumno: ' . $conn->error;
+            $mensaje = 'Error al inscribir alumno: ' . $stmt->error;
             $tipo_mensaje = 'error';
         }
+        $stmt->close();
         
     } elseif ($accion_post === 'eliminar_alumno') {
         $id_usuario = intval($_POST['id_usuario']);
         // Primero eliminar registros relacionados en kardex
-        $conn->query("DELETE FROM kardex WHERE id_usuario = $id_usuario");
-        // Luego eliminar el alumno
-        $sql = "DELETE FROM usuarios WHERE id_usuario = $id_usuario AND rol = 'alumno'";
+        $stmt = $conn->prepare("DELETE FROM kardex WHERE id_usuario = ?");
+        $stmt->bind_param("i", $id_usuario);
+        $stmt->execute();
+        $stmt->close();
         
-        if ($conn->query($sql)) {
+        // Luego eliminar el alumno
+        $stmt = $conn->prepare("DELETE FROM usuarios WHERE id_usuario = ? AND rol = 'alumno'");
+        $stmt->bind_param("i", $id_usuario);
+        
+        if ($stmt->execute()) {
             $mensaje = 'Alumno eliminado exitosamente';
             $tipo_mensaje = 'success';
         } else {
-            $mensaje = 'Error al eliminar alumno: ' . $conn->error;
+            $mensaje = 'Error al eliminar alumno: ' . $stmt->error;
             $tipo_mensaje = 'error';
         }
+        $stmt->close();
     
     // ===== ASIGNAR MATERIAS =====
     } elseif ($accion_post === 'asignar_materia') {
@@ -71,72 +79,85 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $id_materia = intval($_POST['id_materia']);
         
         // Verificar si ya existe la asignación
-        $check = $conn->query("SELECT * FROM kardex WHERE id_usuario = $id_usuario AND id_materia = $id_materia");
+        $stmt = $conn->prepare("SELECT * FROM kardex WHERE id_usuario = ? AND id_materia = ?");
+        $stmt->bind_param("ii", $id_usuario, $id_materia);
+        $stmt->execute();
+        $check = $stmt->get_result();
+        
         if ($check->num_rows > 0) {
             $mensaje = 'Esta materia ya está asignada a este alumno';
             $tipo_mensaje = 'error';
         } else {
-            $sql = "INSERT INTO kardex (id_usuario, id_materia) VALUES ($id_usuario, $id_materia)";
-            if ($conn->query($sql)) {
+            $stmt->close();
+            $stmt = $conn->prepare("INSERT INTO kardex (id_usuario, id_materia) VALUES (?, ?)");
+            $stmt->bind_param("ii", $id_usuario, $id_materia);
+            
+            if ($stmt->execute()) {
                 $mensaje = 'Materia asignada exitosamente';
                 $tipo_mensaje = 'success';
             } else {
-                $mensaje = 'Error al asignar materia: ' . $conn->error;
+                $mensaje = 'Error al asignar materia: ' . $stmt->error;
                 $tipo_mensaje = 'error';
             }
         }
+        $stmt->close();
     
     // ===== CALIFICACIONES =====
     } elseif ($accion_post === 'guardar_calificaciones') {
         $id_kardex = intval($_POST['id_kardex']);
-        $parcial_1 = !empty($_POST['parcial_1']) ? floatval($_POST['parcial_1']) : 'NULL';
-        $parcial_2 = !empty($_POST['parcial_2']) ? floatval($_POST['parcial_2']) : 'NULL';
-        $parcial_3 = !empty($_POST['parcial_3']) ? floatval($_POST['parcial_3']) : 'NULL';
+        $parcial_1 = !empty($_POST['parcial_1']) ? floatval($_POST['parcial_1']) : null;
+        $parcial_2 = !empty($_POST['parcial_2']) ? floatval($_POST['parcial_2']) : null;
+        $parcial_3 = !empty($_POST['parcial_3']) ? floatval($_POST['parcial_3']) : null;
         
-        $sql = "UPDATE kardex SET 
-                parcial_1 = " . ($parcial_1 === 'NULL' ? 'NULL' : $parcial_1) . ",
-                parcial_2 = " . ($parcial_2 === 'NULL' ? 'NULL' : $parcial_2) . ",
-                parcial_3 = " . ($parcial_3 === 'NULL' ? 'NULL' : $parcial_3) . "
-                WHERE id_kardex = $id_kardex";
+        $stmt = $conn->prepare("UPDATE kardex SET parcial_1 = ?, parcial_2 = ?, parcial_3 = ? WHERE id_kardex = ?");
+        $stmt->bind_param("dddi", $parcial_1, $parcial_2, $parcial_3, $id_kardex);
         
-        if ($conn->query($sql)) {
+        if ($stmt->execute()) {
             $mensaje = 'Calificaciones guardadas exitosamente';
             $tipo_mensaje = 'success';
         } else {
-            $mensaje = 'Error al guardar calificaciones: ' . $conn->error;
+            $mensaje = 'Error al guardar calificaciones: ' . $stmt->error;
             $tipo_mensaje = 'error';
         }
+        $stmt->close();
     
     // ===== MATERIAS =====
     } elseif ($accion_post === 'crear_materia') {
-        $identificador = $conn->real_escape_string($_POST['identificador']);
-        $nombre_materia = $conn->real_escape_string($_POST['nombre_materia']);
+        $identificador = $_POST['identificador'];
+        $nombre_materia = $_POST['nombre_materia'];
         
-        $sql = "INSERT INTO materias (identificador, nombre_materia) 
-                VALUES ('$identificador', '$nombre_materia')";
+        $stmt = $conn->prepare("INSERT INTO materias (identificador, nombre_materia) VALUES (?, ?)");
+        $stmt->bind_param("ss", $identificador, $nombre_materia);
         
-        if ($conn->query($sql)) {
+        if ($stmt->execute()) {
             $mensaje = 'Materia creada exitosamente';
             $tipo_mensaje = 'success';
         } else {
-            $mensaje = 'Error al crear materia: ' . $conn->error;
+            $mensaje = 'Error al crear materia: ' . $stmt->error;
             $tipo_mensaje = 'error';
         }
+        $stmt->close();
         
     } elseif ($accion_post === 'eliminar_materia') {
         $id_materia = intval($_POST['id_materia']);
         // Primero eliminar registros relacionados en kardex
-        $conn->query("DELETE FROM kardex WHERE id_materia = $id_materia");
-        // Luego eliminar la materia
-        $sql = "DELETE FROM materias WHERE id_materia = $id_materia";
+        $stmt = $conn->prepare("DELETE FROM kardex WHERE id_materia = ?");
+        $stmt->bind_param("i", $id_materia);
+        $stmt->execute();
+        $stmt->close();
         
-        if ($conn->query($sql)) {
+        // Luego eliminar la materia
+        $stmt = $conn->prepare("DELETE FROM materias WHERE id_materia = ?");
+        $stmt->bind_param("i", $id_materia);
+        
+        if ($stmt->execute()) {
             $mensaje = 'Materia eliminada exitosamente';
             $tipo_mensaje = 'success';
         } else {
-            $mensaje = 'Error al eliminar materia: ' . $conn->error;
+            $mensaje = 'Error al eliminar materia: ' . $stmt->error;
             $tipo_mensaje = 'error';
         }
+        $stmt->close();
     }
 }
 

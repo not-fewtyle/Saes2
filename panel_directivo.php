@@ -20,11 +20,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $accion_post = $_POST['accion'] ?? '';
     
     if ($accion_post === 'crear') {
-        $identificador = $conn->real_escape_string($_POST['identificador']);
-        $nombre = $conn->real_escape_string($_POST['nombre']);
-        $correo = $conn->real_escape_string($_POST['correo']);
+        $identificador = $_POST['identificador'];
+        $nombre = $_POST['nombre'];
+        $correo = $_POST['correo'];
         $password = password_hash($_POST['password'], PASSWORD_DEFAULT);
-        $cargo = $conn->real_escape_string($_POST['cargo'] ?? '');
+        $cargo = $_POST['cargo'] ?? '';
         
         // Manejar foto de perfil
         $foto_perfil = 'https://via.placeholder.com/150';
@@ -38,72 +38,82 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         }
         
-        $sql = "INSERT INTO usuarios (identificador, password, nombre, rol, foto_perfil, cargo, correo) 
-                VALUES ('$identificador', '$password', '$nombre', 'gestion', '$foto_perfil', '$cargo', '$correo')";
+        $stmt = $conn->prepare("INSERT INTO usuarios (identificador, password, nombre, rol, foto_perfil, cargo, correo) 
+                VALUES (?, ?, ?, 'gestion', ?, ?, ?)");
+        $stmt->bind_param("ssssss", $identificador, $password, $nombre, $foto_perfil, $cargo, $correo);
         
-        if ($conn->query($sql)) {
+        if ($stmt->execute()) {
             $mensaje = 'Usuario de gestión creado exitosamente';
             $tipo_mensaje = 'success';
         } else {
-            $mensaje = 'Error al crear usuario: ' . $conn->error;
+            $mensaje = 'Error al crear usuario: ' . $stmt->error;
             $tipo_mensaje = 'error';
         }
+        $stmt->close();
         
     } elseif ($accion_post === 'editar') {
         $id_usuario = intval($_POST['id_usuario']);
-        $identificador = $conn->real_escape_string($_POST['identificador']);
-        $nombre = $conn->real_escape_string($_POST['nombre']);
-        $correo = $conn->real_escape_string($_POST['correo']);
-        $cargo = $conn->real_escape_string($_POST['cargo'] ?? '');
+        $identificador = $_POST['identificador'];
+        $nombre = $_POST['nombre'];
+        $correo = $_POST['correo'];
+        $cargo = $_POST['cargo'] ?? '';
         
         // Manejar foto de perfil
-        $foto_perfil_sql = '';
+        $foto_perfil_nuevo = null;
         if (isset($_FILES['foto_perfil']) && $_FILES['foto_perfil']['error'] === UPLOAD_ERR_OK) {
             $extension = pathinfo($_FILES['foto_perfil']['name'], PATHINFO_EXTENSION);
             $nuevo_nombre = 'perfil_' . time() . '_' . rand(1000, 9999) . '.' . $extension;
             $ruta_destino = __DIR__ . '/uploads/' . $nuevo_nombre;
             
             if (move_uploaded_file($_FILES['foto_perfil']['tmp_name'], $ruta_destino)) {
-                $foto_perfil_sql = ", foto_perfil = 'uploads/" . $nuevo_nombre . "'";
+                $foto_perfil_nuevo = 'uploads/' . $nuevo_nombre;
             }
         }
         
         // Manejar cambio de contraseña (opcional)
-        $password_sql = '';
+        $password_nuevo = null;
         if (!empty($_POST['password'])) {
-            $password = password_hash($_POST['password'], PASSWORD_DEFAULT);
-            $password_sql = ", password = '$password'";
+            $password_nuevo = password_hash($_POST['password'], PASSWORD_DEFAULT);
         }
         
-        $sql = "UPDATE usuarios SET 
-                identificador = '$identificador', 
-                nombre = '$nombre', 
-                correo = '$correo', 
-                cargo = '$cargo'
-                $foto_perfil_sql
-                $password_sql
-                WHERE id_usuario = $id_usuario AND rol = 'gestion'";
+        // Construir query dinámicamente según lo que se actualiza
+        if ($foto_perfil_nuevo && $password_nuevo) {
+            $stmt = $conn->prepare("UPDATE usuarios SET identificador = ?, nombre = ?, correo = ?, cargo = ?, foto_perfil = ?, password = ? WHERE id_usuario = ? AND rol = 'gestion'");
+            $stmt->bind_param("ssssssi", $identificador, $nombre, $correo, $cargo, $foto_perfil_nuevo, $password_nuevo, $id_usuario);
+        } elseif ($foto_perfil_nuevo) {
+            $stmt = $conn->prepare("UPDATE usuarios SET identificador = ?, nombre = ?, correo = ?, cargo = ?, foto_perfil = ? WHERE id_usuario = ? AND rol = 'gestion'");
+            $stmt->bind_param("sssssi", $identificador, $nombre, $correo, $cargo, $foto_perfil_nuevo, $id_usuario);
+        } elseif ($password_nuevo) {
+            $stmt = $conn->prepare("UPDATE usuarios SET identificador = ?, nombre = ?, correo = ?, cargo = ?, password = ? WHERE id_usuario = ? AND rol = 'gestion'");
+            $stmt->bind_param("ssssi", $identificador, $nombre, $correo, $cargo, $password_nuevo, $id_usuario);
+        } else {
+            $stmt = $conn->prepare("UPDATE usuarios SET identificador = ?, nombre = ?, correo = ?, cargo = ? WHERE id_usuario = ? AND rol = 'gestion'");
+            $stmt->bind_param("ssssi", $identificador, $nombre, $correo, $cargo, $id_usuario);
+        }
         
-        if ($conn->query($sql)) {
+        if ($stmt->execute()) {
             $mensaje = 'Usuario de gestión actualizado exitosamente';
             $tipo_mensaje = 'success';
             $accion = 'listar';
         } else {
-            $mensaje = 'Error al actualizar usuario: ' . $conn->error;
+            $mensaje = 'Error al actualizar usuario: ' . $stmt->error;
             $tipo_mensaje = 'error';
         }
+        $stmt->close();
         
     } elseif ($accion_post === 'eliminar') {
         $id_usuario = intval($_POST['id_usuario']);
-        $sql = "DELETE FROM usuarios WHERE id_usuario = $id_usuario AND rol = 'gestion'";
+        $stmt = $conn->prepare("DELETE FROM usuarios WHERE id_usuario = ? AND rol = 'gestion'");
+        $stmt->bind_param("i", $id_usuario);
         
-        if ($conn->query($sql)) {
+        if ($stmt->execute()) {
             $mensaje = 'Usuario de gestión eliminado exitosamente';
             $tipo_mensaje = 'success';
         } else {
-            $mensaje = 'Error al eliminar usuario: ' . $conn->error;
+            $mensaje = 'Error al eliminar usuario: ' . $stmt->error;
             $tipo_mensaje = 'error';
         }
+        $stmt->close();
     }
 }
 
