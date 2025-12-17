@@ -40,10 +40,14 @@ $nuevo_nombre = 'perfil_' . $id_usuario . '_' . time() . '.' . $extension;
 $uploads_dir = __DIR__ . '/uploads/';
 $ruta_destino = $uploads_dir . $nuevo_nombre;
 
+// Validar que el nombre del archivo no contiene caracteres peligrosos
+if (preg_match('/[^a-zA-Z0-9_\-\.]/', $nuevo_nombre)) {
+    die(json_encode(['success' => false, 'message' => 'Nombre de archivo inválido']));
+}
+
 // Validar que la ruta destino está dentro del directorio uploads
 $real_uploads_dir = realpath($uploads_dir);
-$real_destino = realpath(dirname($ruta_destino)) . '/' . basename($ruta_destino);
-if (strpos($real_destino, $real_uploads_dir) !== 0) {
+if ($real_uploads_dir === false || strpos($ruta_destino, $real_uploads_dir) !== 0) {
     die(json_encode(['success' => false, 'message' => 'Ruta de destino inválida']));
 }
 
@@ -68,8 +72,12 @@ if ($stmt->execute()) {
     ]);
 } else {
     // Si falla la BD, eliminar el archivo subido (validando la ruta)
-    if (file_exists($ruta_destino) && strpos(realpath($ruta_destino), $real_uploads_dir) === 0) {
-        unlink($ruta_destino);
+    if (file_exists($ruta_destino) && realpath($ruta_destino) !== false) {
+        $real_file = realpath($ruta_destino);
+        $real_uploads = realpath($uploads_dir);
+        if ($real_uploads !== false && strpos($real_file, $real_uploads) === 0) {
+            unlink($ruta_destino);
+        }
     }
     echo json_encode(['success' => false, 'message' => 'Error al actualizar la base de datos']);
 }

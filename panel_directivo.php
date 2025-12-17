@@ -121,10 +121,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $usuario_editar = null;
 if ($accion === 'editar' && $id_editar) {
     $id_editar = intval($id_editar);
-    $result = $conn->query("SELECT * FROM usuarios WHERE id_usuario = $id_editar AND rol = 'gestion'");
+    $stmt = $conn->prepare("SELECT * FROM usuarios WHERE id_usuario = ? AND rol = 'gestion'");
+    $stmt->bind_param("i", $id_editar);
+    $stmt->execute();
+    $result = $stmt->get_result();
     if ($result && $result->num_rows > 0) {
         $usuario_editar = $result->fetch_assoc();
     }
+    $stmt->close();
 }
 
 // Obtener lista de usuarios gestión

@@ -175,34 +175,44 @@ $result_materias = $conn->query($sql_materias);
 $alumno_seleccionado = null;
 if (($accion === 'asignar' || $accion === 'calificaciones') && $id_param) {
     $id_param_safe = intval($id_param);
-    $result = $conn->query("SELECT * FROM usuarios WHERE id_usuario = $id_param_safe AND rol = 'alumno'");
+    $stmt = $conn->prepare("SELECT * FROM usuarios WHERE id_usuario = ? AND rol = 'alumno'");
+    $stmt->bind_param("i", $id_param_safe);
+    $stmt->execute();
+    $result = $stmt->get_result();
     if ($result && $result->num_rows > 0) {
         $alumno_seleccionado = $result->fetch_assoc();
     }
+    $stmt->close();
 }
 
 // Obtener kardex del alumno seleccionado
 $result_kardex = null;
 if ($alumno_seleccionado) {
     $id_alumno = $alumno_seleccionado['id_usuario'];
-    $sql_kardex = "SELECT k.*, m.nombre_materia, m.identificador as materia_id 
+    $stmt = $conn->prepare("SELECT k.*, m.nombre_materia, m.identificador as materia_id 
                    FROM kardex k 
                    JOIN materias m ON k.id_materia = m.id_materia 
-                   WHERE k.id_usuario = $id_alumno 
-                   ORDER BY m.nombre_materia";
-    $result_kardex = $conn->query($sql_kardex);
+                   WHERE k.id_usuario = ? 
+                   ORDER BY m.nombre_materia");
+    $stmt->bind_param("i", $id_alumno);
+    $stmt->execute();
+    $result_kardex = $stmt->get_result();
+    $stmt->close();
 }
 
 // Obtener materias no asignadas al alumno
 $materias_no_asignadas = null;
 if ($alumno_seleccionado) {
     $id_alumno = $alumno_seleccionado['id_usuario'];
-    $sql_no_asignadas = "SELECT * FROM materias 
+    $stmt = $conn->prepare("SELECT * FROM materias 
                          WHERE id_materia NOT IN (
-                             SELECT id_materia FROM kardex WHERE id_usuario = $id_alumno
+                             SELECT id_materia FROM kardex WHERE id_usuario = ?
                          )
-                         ORDER BY nombre_materia";
-    $materias_no_asignadas = $conn->query($sql_no_asignadas);
+                         ORDER BY nombre_materia");
+    $stmt->bind_param("i", $id_alumno);
+    $stmt->execute();
+    $materias_no_asignadas = $stmt->get_result();
+    $stmt->close();
 }
 ?>
 
