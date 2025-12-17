@@ -2,3 +2,5 @@ config_azure.php
 conexion.php
 test.php
 *. log
+uploads/*
+!uploads/.gitkeep

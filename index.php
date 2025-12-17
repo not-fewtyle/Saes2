@@ -2,12 +2,6 @@
 ob_start();
 session_start();
 
-// --- CONFIGURACIÓN DE CONEXIÓN A LA BASE DE DATOS ---
-$servername = "10.0.2.5";      // IP PRIVADA de tu VM-MySQL-DB
-$username = "saes_app_user";   // Usuario de la aplicación
-$password = "123456.Hpc";         // Contraseña de la aplicación
-$dbname = "saes_db";
-
 // Si la sesión ya está iniciada, redirige al panel de control
 if (isset($_SESSION['usuario'])) {
     header("Location: panel.php");
@@ -19,7 +13,7 @@ $error_message = "";
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
     
     // Conexión a la base de datos
-    $conn = new mysqli($servername, $username, $password, $dbname);
+    require_once 'conexion.php';
 
     if ($conn->connect_error) {
         // En un entorno real, solo mostraríamos un mensaje genérico.
